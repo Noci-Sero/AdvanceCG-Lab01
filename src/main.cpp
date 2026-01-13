@@ -60,9 +60,23 @@ static MeshGL buildIndexedMesh(const std::vector<float>& positions, const std::v
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.EBO);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size()*sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
 
-    // aPos (vec3)
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3*sizeof(float), (void*)0);
+    const GLsizei stride = 8 * sizeof(float);
+    
+    // location 0: aPos (vec3)
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void*)(0));
     glEnableVertexAttribArray(0);
+
+    // location 1: aNormal (vec3)
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void*)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+
+    // location 2: aUV (vec2)
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, stride, (void*)(6 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+
+    // // aPos (vec3)
+    // glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3*sizeof(float), (void*)0);
+    // glEnableVertexAttribArray(0);
 
     glBindVertexArray(0);
 
@@ -72,27 +86,33 @@ static MeshGL buildIndexedMesh(const std::vector<float>& positions, const std::v
 
 static MeshGL makeTriangle()
 {
-    // CCW triangle
-    std::vector<float> pos = {
-        -0.6f, -0.5f, 0.0f,
-         0.6f, -0.5f, 0.0f,
-         0.0f,  0.6f, 0.0f
+    // CCW triangle in clip-ish space
+    glm::vec3 n(0.0f, 0.0f, 1.0f);
+
+    // per-vertex: pos(3), normal(3), uv(2)
+    std::vector<float> v = {
+        // pos                  // normal         // uv
+        -0.6f, -0.5f, 0.0f,     n.x, n.y, n.z,    0.0f, 0.0f, 
+         0.6f, -0.5f, 0.0f,     n.x, n.y, n.z,    1.0f, 0.0f, 
+         0.0f,  0.6f, 0.0f,     n.x, n.y, n.z,    0.5f, 1.0f
     };
     std::vector<unsigned int> idx = { 0, 1, 2 };
-    return buildIndexedMesh(pos, idx);
+    return buildIndexedMesh(v, idx);
 }
 
 static MeshGL makeQuad()
 {
-    // Two triangles: (0,1,2) + (0,2,3)
-    std::vector<float> pos = {
-        -0.6f, -0.5f, 0.0f,  // 0
-         0.6f, -0.5f, 0.0f,  // 1
-         0.6f,  0.5f, 0.0f,  // 2
-        -0.6f,  0.5f, 0.0f   // 3
+    glm::vec3 n(0.0f, 0.0f, 1.0f);
+
+    std::vector<float> v = {
+        // pos                  // normal         // uv
+        -0.6f, -0.5f, 0.0f,     n.x, n.y, n.z,    0.0f, 0.0f,  // 0
+         0.6f, -0.5f, 0.0f,     n.x, n.y, n.z,    1.0f, 0.0f,  // 1
+         0.6f,  0.5f, 0.0f,     n.x, n.y, n.z,    1.0f, 1.0f,  // 2
+        -0.6f,  0.5f, 0.0f,     n.x, n.y, n.z,    0.0f, 1.0f   // 3
     };
-    std::vector<unsigned int> idx = { 0, 1, 2,  0, 2, 3 };
-    return buildIndexedMesh(pos, idx);
+    std::vector<unsigned int> idx = { 0, 1, 2, 0, 2, 3 };
+    return buildIndexedMesh(v, idx);
 }
 
 static MeshGL makeNGon(int N)
@@ -102,25 +122,40 @@ static MeshGL makeNGon(int N)
     const float r = 0.65f;
     const float PI = 3.14159265358979323846f;
 
+    glm::vec3 n(0.0f, 0.0f, 1.0f);
+
     // positions: [center] + N ring vertices
-    std::vector<float> pos;
-    pos.reserve((N+1)*3);
+    std::vector<float> v;
+    v.reserve((N+1)*3);
 
-    // center
-    pos.push_back(0.0f); pos.push_back(0.0f); pos.push_back(0.0f);
-
-    for(int i=0;i<N;i++)
+    // vertices: center + N ring vertices, each is 8 floats
+    auto pushVertex = [&](float x, float y, float z, const glm::vec3& normal, float u, float vv)
     {
-        float a = (2.0f*PI*i)/N;
-        pos.push_back(r*std::cos(a));
-        pos.push_back(r*std::sin(a));
-        pos.push_back(0.0f);
-    }
+        v.push_back(x); v.push_back(y); v.push_back(z);
+        v.push_back(normal.x); v.push_back(normal.y); v.push_back(normal.z);
+        v.push_back(u); v.push_back(vv);
+    };
 
-    // indices for fan: (0, i, i+1) for i=1..N-1 and wrap
+    // Center vertex: UV at center
+    pushVertex(0.0f, 0.0f, 0.0f, n, 0.5f, 0.5f);
+
+    // Ring vertices: UV from normalized x,y ([-r,r] -> [0,1])
+    for (int i = 0; i < N; i++)
+    {
+        float a = (2.0f * PI * i) / N;
+        float x = r * std::cos(a);
+        float y = r * std::sin(a);
+
+        float u = (x / r) * 0.5f + 0.5f;
+        float vv = (y / r) * 0.5f + 0.5f;
+        
+        pushVertex(x, y, 0.0f, n, u, vv);
+}
+
+    // ณndices for fan: (0, i, i+1) for i=1..N-1 and wrap
     std::vector<unsigned int> idx;
     idx.reserve(N*3);
-    for(int i=1;i<=N;i++)
+    for(int i = 1; i <= N; i++)
     {
         unsigned int a = 0;
         unsigned int b = i;
@@ -128,7 +163,7 @@ static MeshGL makeNGon(int N)
         idx.push_back(a); idx.push_back(b); idx.push_back(c);
     }
 
-    return buildIndexedMesh(pos, idx);
+    return buildIndexedMesh(v, idx);
 }
 
 static void setWindowTitle(GLFWwindow* w, Mode mode, int N)
@@ -155,6 +190,7 @@ int main()
 
     GLuint uMVP = shader.GetUniformLocation("uMVP");
     GLuint uColor = shader.GetUniformLocation("uColor");
+    GLuint uDebugMode = shader.GetUniformLocation("uDebugMode");
 
     // Build initial meshes
     MeshGL tri = makeTriangle();
@@ -162,6 +198,8 @@ int main()
 
     int N = 8;
     MeshGL ngon = makeNGon(N);
+
+    int debugMode = 0;
 
     Mode mode = Mode::TRIANGLE;
     GLFWwindow* w = mainWindow.getWindow();
@@ -209,22 +247,31 @@ int main()
             }
         }
 
+        // Switch debug mode
+        if (pressedOnce(GLFW_KEY_F1)) debugMode = 0; // normal
+        if (pressedOnce(GLFW_KEY_F2)) debugMode = 1; // vertex-id
+        if (pressedOnce(GLFW_KEY_F3)) debugMode = 2; // position-as-color
+        if (pressedOnce(GLFW_KEY_F4)) debugMode = 3; // UV-as-color
+        if (pressedOnce(GLFW_KEY_F5)) debugMode = 4; // UV checker
+
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+        
         shader.UseShader();
-
+        
         // A tiny rotation just to show MVP is working
         float t = static_cast<float>(glfwGetTime());
         glm::mat4 model = glm::rotate(glm::mat4(1.0f), 0.15f*t, glm::vec3(0,0,1));
         glm::mat4 mvp = proj * view * model;
         glUniformMatrix4fv(uMVP, 1, GL_FALSE, &mvp[0][0]);
-
+        
         // Choose color by mode
         glm::vec3 color(0.2f, 0.9f, 0.7f);
         if (mode == Mode::TRIANGLE) color = glm::vec3(0.95f, 0.55f, 0.20f);
         if (mode == Mode::QUAD)     color = glm::vec3(0.35f, 0.70f, 1.00f);
         if (mode == Mode::NGON)     color = glm::vec3(0.75f, 0.85f, 0.30f);
         glUniform3f(uColor, color.x, color.y, color.z);
+        glUniform1i(uDebugMode, debugMode);
 
         // Draw
         const MeshGL* drawMesh = &tri;

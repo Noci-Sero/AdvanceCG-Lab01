@@ -16,17 +16,17 @@ set(LIB_FILES
   "${CMAKE_SOURCE_DIR}/src/Libs/Window.cpp"
 )
 
-add_executable(AdvancedCGStarter
+add_executable(ACG_Lab01_Setup
   ${LIB_FILES}
   "${CMAKE_SOURCE_DIR}/src/main.cpp"
 )
 
-target_include_directories(AdvancedCGStarter PRIVATE
+target_include_directories(ACG_Lab01_Setup PRIVATE
   ${CMAKE_SOURCE_DIR}/src
   ${CMAKE_SOURCE_DIR}/src/Libs
 )
 
-target_link_libraries(AdvancedCGStarter PRIVATE
+target_link_libraries(ACG_Lab01_Setup PRIVATE
   OpenGL::GL
   glfw
   GLEW::GLEW
@@ -34,15 +34,15 @@ target_link_libraries(AdvancedCGStarter PRIVATE
 )
 
 if(APPLE)
-  target_compile_definitions(AdvancedCGStarter PRIVATE GL_SILENCE_DEPRECATION)
-  target_link_libraries(AdvancedCGStarter PRIVATE
+  target_compile_definitions(ACG_Lab01_Setup PRIVATE GL_SILENCE_DEPRECATION)
+  target_link_libraries(ACG_Lab01_Setup PRIVATE
     "-framework Cocoa" "-framework IOKit" "-framework CoreVideo"
   )
 endif()
 
 # Copy shaders next to the binary (Lab 1 uses Shaders/Lab1/*)
-add_custom_command(TARGET AdvancedCGStarter POST_BUILD
+add_custom_command(TARGET ACG_Lab01_Setup POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
           ${CMAKE_SOURCE_DIR}/Shaders
-          $<TARGET_FILE_DIR:AdvancedCGStarter>/Shaders
+          $<TARGET_FILE_DIR:ACG_Lab01_Setup>/Shaders
 )
